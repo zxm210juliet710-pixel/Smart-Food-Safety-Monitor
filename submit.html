@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>食品卫生意见箱 · 卫生食物管理器</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-theme="light">
+<div class="page-narrow">
+  <header class="submit-head">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 12h16a8 8 0 0 1-16 0z"/>
+          <circle cx="12" cy="7" r="2.2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>卫生食物管理器</h1>
+        <p>意见箱 · 学生 / 老师</p>
+      </div>
+    </div>
+    <a class="back" href="index.html">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      返回管理员登录
+    </a>
+  </header>
+
+  <section class="card submit-card" id="form-card">
+    <h1>食品卫生意见箱</h1>
+    <p class="lead">拍摄或上传食品问题图片，填写意见后提交。提交后会显示模拟识别结果。可在同一浏览器的管理员终端查看记录。</p>
+
+    <form id="opinion-form" novalidate>
+      <div id="upload-zone-wrap">
+        <div class="upload" id="upload-zone">
+          <div class="up-ico">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2.5" y="6" width="19" height="13.5" rx="3"/>
+              <circle cx="12" cy="12.8" r="3.2"/>
+              <path d="M8 6l1.6-2.2h4.8L16 6"/>
+            </svg>
+          </div>
+          <strong>拍照或上传食品问题图片</strong>
+          <span>支持手机相机与相册，建议清晰拍摄异常位置</span>
+          <div class="row" style="justify-content:center;margin-top:14px;flex-wrap:wrap">
+            <button type="button" class="btn btn--primary btn--sm" data-pick="camera">拍照</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-pick="album">从相册选择</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-pick="sample">使用示例图片</button>
+          </div>
+        </div>
+        <input class="hidden-file" id="file-camera" type="file" accept="image/*" capture="environment">
+        <input class="hidden-file" id="file-album" type="file" accept="image/*">
+      </div>
+
+      <div id="preview-wrap" style="display:none">
+        <div class="preview"><img id="preview-img" alt="待提交的食品图片"></div>
+        <div class="preview-actions">
+          <button type="button" class="btn btn--ghost btn--sm" data-pick="album">重新选择</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="remove-photo">移除图片</button>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:20px">
+        <label for="note">意见描述</label>
+        <textarea class="textarea" id="note" placeholder="请描述发现的问题，例如：在餐盘里发现一片透明塑料片，位于米饭下方。"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="location">发现地点</label>
+        <select class="input" id="location">
+          <option value="二楼学生餐厅">二楼学生餐厅</option>
+          <option value="一楼取餐窗口">一楼取餐窗口</option>
+          <option value="厨房准备区">厨房准备区</option>
+          <option value="冷藏存放区">冷藏存放区</option>
+          <option value="出餐检查区">出餐检查区</option>
+          <option value="其他区域">其他区域</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>身份</label>
+        <div class="choice-row">
+          <label class="choice"><input type="radio" name="identity" value="student" checked>学生</label>
+          <label class="choice"><input type="radio" name="identity" value="teacher">老师</label>
+        </div>
+      </div>
+
+      <div class="anon-row">
+        <div class="text">
+          <strong>匿名提交</strong>
+          <span>开启后管理员仅看到身份，不显示姓名</span>
+        </div>
+        <label class="switch"><input type="checkbox" id="anonymous"><span class="track"></span></label>
+      </div>
+
+      <div class="auth-error" id="submit-error" style="margin-top:12px"></div>
+
+      <div class="form-actions">
+        <button class="btn btn--primary" type="submit" id="submit-btn">提交图片并由 AI 识别</button>
+        <span class="muted small">图片和意见保存在当前浏览器</span>
+      </div>
+    </form>
+  </section>
+
+  <!-- Arduino UNO 串口控制面板 -->
+  <section class="card submit-card" style="margin-bottom:16px">
+    <h3>🔔 Arduino UNO 蜂鸣器</h3>
+    <p class="lead" style="margin:4px 0 12px">连接后，每次点击「提交图片并由 AI 识别」，网页会通过串口发送 <strong>1</strong> 让蜂鸣器短响；断开时会发送 <strong>0</strong>。</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn--primary btn--sm" id="serial-connect">🔌 连接 Arduino</button>
+      <button class="btn btn--ghost btn--sm" id="serial-disconnect">断开</button>
+      <button class="btn btn--ghost btn--sm" id="serial-test">🔔 测试蜂鸣器</button>
+    </div>
+    <p id="serial-status" class="muted small" role="status"></p>
+    <p class="muted small" style="margin-top:10px">
+      接线：蜂鸣器 IN → UNO D8（无源蜂鸣器建议串联 100Ω 电阻）<br>
+      固件：<code>arduino/FoodManagerBuzzer/FoodManagerBuzzer.ino</code> · 波特率 9600<br>
+      注意：Web Serial API 需要 Chrome / Edge + HTTPS 或 localhost。
+    </p>
+  </section>
+
+  <section class="card submit-card result-box" id="result-card" style="display:none"></section>
+
+  <p class="muted small" style="margin-top:16px;text-align:center">
+    第一版使用模拟 AI 数据，识别结果仅作为辅助判断，最终由管理员人工确认。
+  </p>
+</div>
+
+<script src="assets/js/core.js"></script>
+<script src="assets/js/submit.js"></script>
+</body>
+</html>

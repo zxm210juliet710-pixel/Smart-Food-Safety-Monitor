@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>硬件识别监测 · 卫生食物管理器</title>
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  .hero { background: linear-gradient(135deg, #17835d, #0f5f44); color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 18px; }
+  .hero h2 { margin: 0 0 6px; font-size: 20px; }
+  .hero p { margin: 0; opacity: .86; font-size: 13px; }
+  .live-row { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; background: rgba(255,255,255,.14); padding: 5px 12px; border-radius: 999px; font-size: 13px; }
+  .live-row .dot { width: 9px; height: 9px; border-radius: 50%; background: #4cd964; box-shadow: 0 0 0 4px rgba(76,217,100,.25); animation: pulse 1.6s infinite; }
+  .live-row .dot.off { background: #ff5252; box-shadow: 0 0 0 4px rgba(255,82,82,.25); animation: none; }
+  .live-row .dot.warn { background: #ffb300; box-shadow: 0 0 0 4px rgba(255,179,0,.25); animation: none; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+
+  /* 硬件状态条 */
+  .hw-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 18px; border-radius: 12px; background: #fff; border: 1px solid var(--border); margin-bottom: 18px; }
+  body[data-theme="dark"] .hw-bar { background: var(--card); }
+  .hw-step { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .hw-step .num { width: 22px; height: 22px; border-radius: 50%; background: var(--border); color: #888; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+  .hw-step.done .num { background: #17835d; color: #fff; }
+  .hw-step.active .num { background: #ffb300; color: #fff; animation: pulse 1.4s infinite; }
+  .hw-arrow { color: var(--muted); }
+
+  /* 识别方式卡片 */
+  .mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .mode-card { border: 1px solid var(--border); border-radius: 12px; padding: 16px; background: #fff; position: relative; }
+  body[data-theme="dark"] .mode-card { background: var(--card); }
+  .mode-card.locked { opacity: .55; }
+  .mode-card .mode-ico { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+  .mode-card .mode-ico.cam { background: rgba(23,131,93,.12); color: #17835d; }
+  .mode-card .mode-ico.alarm { background: rgba(216,80,58,.12); color: #d8503a; }
+  .mode-card .mode-ico.sensor { background: rgba(201,130,25,.12); color: #c98219; }
+  .mode-card h4 { margin: 0 0 4px; font-size: 15px; }
+  .mode-card .mode-desc { color: var(--muted); font-size: 12px; line-height: 1.6; margin-bottom: 10px; }
+  .mode-card .mode-status { font-size: 12px; }
+  .mode-card .lock-tag { position: absolute; top: 12px; right: 12px; font-size: 11px; color: var(--muted); }
+
+  /* 画面区 */
+  .cam-stage { position: relative; background: #0a0a0a; border-radius: 14px; overflow: hidden; aspect-ratio: 16 / 9; }
+  .cam-stage video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+  .cam-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #9aa; gap: 8px; text-align: center; padding: 20px; }
+  .cam-tag { position: absolute; left: 12px; top: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 999px; }
+  .cam-info { position: absolute; right: 12px; bottom: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 8px; max-width: 60%; }
+
+  /* 警报面板 */
+  .alarm-panel { border: 1px solid var(--border); border-radius: 12px; padding: 16px; background: #fff; }
+  body[data-theme="dark"] .alarm-panel { background: var(--card); }
+  .alarm-light { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 12px; background: #444; box-shadow: inset 0 0 12px rgba(0,0,0,.4); transition: all .3s; }
+  .alarm-light.on { background: #ff3b30; box-shadow: 0 0 28px rgba(255,59,48,.7), inset 0 0 12px rgba(255,255,255,.3); animation: blink 1s infinite; }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+  .alarm-text { text-align: center; color: var(--muted); font-size: 13px; }
+
+  .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat-row .stat { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  body[data-theme="dark"] .stat-row .stat { background: var(--card); }
+  .stat-row .stat .label { color: var(--muted); font-size: 12px; }
+  .stat-row .stat .value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+
+  .hint { color: var(--muted); font-size: 13px; line-height: 1.7; }
+  .empty-state { text-align: center; padding: 30px 20px; color: var(--muted); }
+  .muted-sm { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body data-theme="light">
+<div class="page-narrow">
+  <header class="submit-head">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="6" width="19" height="13.5" rx="3"/>
+          <circle cx="12" cy="12.8" r="3.2"/>
+          <path d="M8 6l1.6-2.2h4.8L16 6"/>
+        </svg>
+      </div>
+      <div>
+        <h1>卫生食物管理器</h1>
+        <p>硬件识别监测</p>
+      </div>
+    </div>
+    <a class="back" href="index.html">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      返回
+    </a>
+  </header>
+
+  <div class="hero">
+    <h2>硬件识别监测系统</h2>
+    <p>支持摄像头、警报传感器等多种识别方式。必须先插入硬件并确认，系统才会真正运行。</p>
+    <div class="live-row"><span class="dot warn" id="live-dot"></span><span id="live-text">等待插入硬件…</span></div>
+  </div>
+
+  <!-- 硬件连接确认流程 -->
+  <div class="hw-bar">
+    <div class="hw-step" id="step1"><span class="num">1</span><span>插入硬件</span></div>
+    <span class="hw-arrow">→</span>
+    <div class="hw-step" id="step2"><span class="num">2</span><span>确认硬件</span></div>
+    <span class="hw-arrow">→</span>
+    <div class="hw-step" id="step3"><span class="num">3</span><span>系统运行</span></div>
+    <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn--ghost btn--sm" id="scan-hw">扫描硬件</button>
+      <button class="btn btn--primary btn--sm" id="confirm-hw" disabled>确认硬件</button>
+      <button class="btn btn--ghost btn--sm" id="disconnect-hw" disabled>断开</button>
+    </div>
+  </div>
+
+  <!-- 识别方式选择 -->
+  <section class="card" style="margin-bottom:18px">
+    <div class="section-head"><h3>识别方式</h3><p class="muted-sm">选择一种或多种识别方式，硬件确认后自动启用</p></div>
+    <div class="mode-grid">
+      <div class="mode-card" data-mode="camera">
+        <div class="mode-ico cam">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="13.5" rx="3"/><circle cx="12" cy="12.8" r="3.2"/><path d="M8 6l1.6-2.2h4.8L16 6"/></svg>
+        </div>
+        <h4>摄像头识别</h4>
+        <div class="mode-desc">通过 USB 摄像头实时拍摄食品画面，进行图像识别。</div>
+        <div class="mode-status" id="status-camera">未启用</div>
+      </div>
+      <div class="mode-card" data-mode="alarm">
+        <div class="mode-ico alarm">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        </div>
+        <h4>警报传感器识别</h4>
+        <div class="mode-desc">通过硬件警报传感器检测异常（如异物、温度、烟雾等），触发警报。</div>
+        <div class="mode-status" id="status-alarm">未启用</div>
+      </div>
+      <div class="mode-card" data-mode="sensor">
+        <div class="mode-ico sensor">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>
+        </div>
+        <h4>传感器数据识别</h4>
+        <div class="mode-desc">读取硬件传感器数据（温湿度、重量、气体等）进行综合判断。</div>
+        <div class="mode-status" id="status-sensor">未启用</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 统计 -->
+  <div class="stat-row">
+    <div class="stat"><div class="label">硬件状态</div><div class="value" id="stat-hw" style="font-size:16px">未连接</div></div>
+    <div class="stat"><div class="label">启用方式</div><div class="value" id="stat-mode">0</div></div>
+    <div class="stat"><div class="label">系统运行</div><div class="value" id="stat-run" style="font-size:16px">未运行</div></div>
+    <div class="stat"><div class="label">最近事件</div><div class="value" id="stat-event" style="font-size:14px;font-weight:600">—</div></div>
+  </div>
+
+  <!-- 摄像头画面 -->
+  <section class="card" id="cam-section" style="margin-bottom:18px;display:none">
+    <div class="section-head"><h3>摄像头实时画面</h3><div class="spacer"></div><span class="muted-sm" id="resolution">—</span></div>
+    <div class="cam-stage">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="cam-placeholder" id="placeholder"><strong id="ph-text">等待硬件确认…</strong></div>
+      <div class="cam-tag" id="cam-tag" style="display:none">● 直播中</div>
+      <div class="cam-info" id="cam-info" style="display:none"></div>
+    </div>
+  </section>
+
+  <!-- 警报面板 -->
+  <section class="card" id="alarm-section" style="margin-bottom:18px;display:none">
+    <div class="section-head"><h3>警报传感器</h3><div class="spacer"></div><button class="btn btn--ghost btn--sm" id="test-alarm">模拟警报</button></div>
+    <div class="alarm-panel">
+      <div class="alarm-light" id="alarm-light"></div>
+      <div class="alarm-text" id="alarm-text">警报传感器待机中，未检测到异常</div>
+    </div>
+  </section>
+
+  <p class="muted small" style="margin-top:16px;text-align:center">
+    硬件未确认前，所有识别方式均处于锁定状态，系统不会运行。
+  </p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var state = {
+    hwDetected: false,   // 是否检测到硬件
+    hwConfirmed: false,  // 是否已确认硬件
+    running: false,      // 系统是否运行
+    modes: { camera: false, alarm: false, sensor: false }
+  };
+
+  var liveDot = document.getElementById('live-dot');
+  var liveText = document.getElementById('live-text');
+  var step1 = document.getElementById('step1');
+  var step2 = document.getElementById('step2');
+  var step3 = document.getElementById('step3');
+  var scanBtn = document.getElementById('scan-hw');
+  var confirmBtn = document.getElementById('confirm-hw');
+  var disconnectBtn = document.getElementById('disconnect-hw');
+  var statHw = document.getElementById('stat-hw');
+  var statMode = document.getElementById('stat-mode');
+  var statRun = document.getElementById('stat-run');
+  var statEvent = document.getElementById('stat-event');
+  var camSection = document.getElementById('cam-section');
+  var alarmSection = document.getElementById('alarm-section');
+  var video = document.getElementById('video');
+  var placeholder = document.getElementById('placeholder');
+  var phText = document.getElementById('ph-text');
+  var camTag = document.getElementById('cam-tag');
+  var camInfo = document.getElementById('cam-info');
+  var resolutionEl = document.getElementById('resolution');
+  var alarmLight = document.getElementById('alarm-light');
+  var alarmText = document.getElementById('alarm-text');
+  var testAlarmBtn = document.getElementById('test-alarm');
+
+  var currentStream = null;
+  var hasWebUSB = !!(navigator.usb && typeof navigator.usb.getDevices === 'function');
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function nowStr() {
+    var d = new Date();
+    return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
+    });
+  }
+
+  function setLive(state, text) {
+    liveDot.className = 'dot';
+    if (state === 'on') liveDot.classList.remove('off','warn');
+    else if (state === 'warn') liveDot.classList.add('warn');
+    else liveDot.classList.add('off');
+    liveText.textContent = text;
+  }
+
+  function updateSteps() {
+    step1.className = 'hw-step' + (state.hwDetected ? ' done' : ' active');
+    step2.className = 'hw-step' + (state.hwConfirmed ? ' done' : state.hwDetected ? ' active' : '');
+    step3.className = 'hw-step' + (state.running ? ' done' : state.hwConfirmed ? ' active' : '');
+  }
+
+  function updateStats() {
+    statHw.textContent = state.hwConfirmed ? '已确认' : state.hwDetected ? '已检测' : '未连接';
+    statHw.style.color = state.hwConfirmed ? '#17835d' : state.hwDetected ? '#c98219' : '';
+    var enabled = Object.keys(state.modes).filter(function (k) { return state.modes[k]; }).length;
+    statMode.textContent = enabled;
+    statRun.textContent = state.running ? '运行中' : '未运行';
+    statRun.style.color = state.running ? '#17835d' : '';
+  }
+
+  function setModeStatus(mode, text, color) {
+    var el = document.getElementById('status-' + mode);
+    if (el) { el.textContent = text; if (color) el.style.color = color; }
+    var card = document.querySelector('.mode-card[data-mode="' + mode + '"]');
+    if (card) card.classList.toggle('locked', !state.hwConfirmed);
+  }
+
+  function refreshModeCards() {
+    if (!state.hwConfirmed) {
+      setModeStatus('camera', '硬件未确认 · 锁定');
+      setModeStatus('alarm', '硬件未确认 · 锁定');
+      setModeStatus('sensor', '硬件未确认 · 锁定');
+    } else {
+      setModeStatus('camera', state.modes.camera ? '已启用 · 运行中' : '已就绪', state.modes.camera ? '#17835d' : '#c98219');
+      setModeStatus('alarm', state.modes.alarm ? '已启用 · 监测中' : '已就绪', state.modes.alarm ? '#17835d' : '#c98219');
+      setModeStatus('sensor', state.modes.sensor ? '已启用 · 读取中' : '已就绪', state.modes.sensor ? '#17835d' : '#c98219');
+    }
+  }
+
+  // 启动系统（硬件确认后）
+  function startSystem() {
+    state.running = true;
+    state.modes.camera = true;
+    state.modes.alarm = true;
+    state.modes.sensor = true;
+    setLive('on', '系统运行中');
+    statEvent.textContent = nowStr() + ' 系统启动';
+    camSection.style.display = 'block';
+    alarmSection.style.display = 'block';
+    updateSteps();
+    updateStats();
+    refreshModeCards();
+    startCamera();
+  }
+
+  function stopSystem() {
+    state.running = false;
+    state.modes.camera = false;
+    state.modes.alarm = false;
+    state.modes.sensor = false;
+    setLive('warn', '已断开硬件');
+    statEvent.textContent = nowStr() + ' 硬件断开';
+    camSection.style.display = 'none';
+    alarmSection.style.display = 'none';
+    stopStream();
+    alarmOff();
+    updateSteps();
+    updateStats();
+    refreshModeCards();
+  }
+
+  function stopStream() {
+    if (currentStream) {
+      currentStream.getTracks().forEach(function (t) { t.stop(); });
+      currentStream = null;
+    }
+    try { video.srcObject = null; } catch (e) {}
+    camTag.style.display = 'none';
+    camInfo.style.display = 'none';
+    resolutionEl.textContent = '—';
+  }
+
+  function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      phText.textContent = '当前浏览器不支持摄像头';
+      return;
+    }
+    phText.textContent = '正在启动摄像头…';
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (stream) {
+      stopStream();
+      currentStream = stream;
+      video.srcObject = stream;
+      placeholder.style.display = 'none';
+      camTag.style.display = 'block';
+      var track = stream.getVideoTracks()[0];
+      var s = track.getSettings();
+      camInfo.style.display = 'block';
+      camInfo.textContent = (track.label || 'USB 摄像头') + ' · ' + (s.width || '?') + '×' + (s.height || '?');
+      resolutionEl.textContent = (s.width || '?') + ' × ' + (s.height || '?');
+      setModeStatus('camera', '已启用 · 运行中', '#17835d');
+      statEvent.textContent = nowStr() + ' 摄像头已连接';
+    }).catch(function (err) {
+      if (err && err.name === 'NotAllowedError') {
+        phText.textContent = '摄像头权限被拒绝';
+      } else {
+        phText.textContent = '无法打开摄像头';
+      }
+    });
+  }
+
+  function alarmOn() {
+    alarmLight.classList.add('on');
+    alarmText.textContent = '⚠ 警报触发：检测到异常，请管理员确认';
+    alarmText.style.color = '#d8503a';
+    statEvent.textContent = nowStr() + ' 警报触发';
+  }
+  function alarmOff() {
+    alarmLight.classList.remove('on');
+    alarmText.textContent = '警报传感器待机中，未检测到异常';
+    alarmText.style.color = '';
+  }
+
+  // 扫描硬件（WebUSB）
+  function scanHardware() {
+    if (hasWebUSB) {
+      navigator.usb.requestDevice({ filters: [] }).then(function (device) {
+        state.hwDetected = true;
+        confirmBtn.disabled = false;
+        setLive('warn', '硬件已检测，等待确认');
+        statEvent.textContent = nowStr() + ' 检测到硬件：' + (device.productName || 'USB 设备');
+        updateSteps();
+        updateStats();
+      }).catch(function () {
+        // 用户取消，使用模拟检测
+        simulateDetect();
+      });
+    } else {
+      simulateDetect();
+    }
+  }
+
+  function simulateDetect() {
+    state.hwDetected = true;
+    confirmBtn.disabled = false;
+    setLive('warn', '硬件已检测（模拟），等待确认');
+    statEvent.textContent = nowStr() + ' 检测到 USB 硬件';
+    updateSteps();
+    updateStats();
+  }
+
+  scanBtn.addEventListener('click', scanHardware);
+
+  confirmBtn.addEventListener('click', function () {
+    if (!state.hwDetected) return;
+    state.hwConfirmed = true;
+    confirmBtn.disabled = true;
+    scanBtn.disabled = true;
+    disconnectBtn.disabled = false;
+    statEvent.textContent = nowStr() + ' 硬件已确认';
+    startSystem();
+  });
+
+  disconnectBtn.addEventListener('click', function () {
+    state.hwDetected = false;
+    state.hwConfirmed = false;
+    confirmBtn.disabled = true;
+    scanBtn.disabled = false;
+    disconnectBtn.disabled = true;
+    stopSystem();
+    setLive('off', '等待插入硬件…');
+  });
+
+  testAlarmBtn.addEventListener('click', function () {
+    if (!state.running) return;
+    if (alarmLight.classList.contains('on')) {
+      alarmOff();
+    } else {
+      alarmOn();
+    }
+  });
+
+  // WebUSB 监听硬件拔出
+  if (hasWebUSB) {
+    navigator.usb.addEventListener('disconnect', function () {
+      if (state.hwConfirmed) {
+        disconnectBtn.click();
+      }
+    });
+  }
+
+  window.addEventListener('beforeunload', stopStream);
+
+  // 初始化
+  updateSteps();
+  updateStats();
+  refreshModeCards();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>摄像头检查器 · 卫生食物管理器</title>
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  .cam-wrap { position: relative; background: #111; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3; }
+  .cam-wrap video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam-placeholder {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; color: #bbb; gap: 8px; text-align: center; padding: 20px;
+  }
+  .cam-status {
+    position: absolute; left: 12px; top: 12px; background: rgba(0,0,0,.55); color: #fff;
+    font-size: 12px; padding: 4px 10px; border-radius: 999px; display: flex; align-items: center; gap: 6px;
+  }
+  .cam-status .dot { width: 8px; height: 8px; border-radius: 50%; background: #4cd964; }
+  .cam-status.off .dot { background: #ff5252; }
+</style>
+</head>
+<body data-theme="light">
+<div class="page-narrow">
+  <header class="submit-head">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="6" width="19" height="13.5" rx="3"/>
+          <circle cx="12" cy="12.8" r="3.2"/>
+          <path d="M8 6l1.6-2.2h4.8L16 6"/>
+        </svg>
+      </div>
+      <div>
+        <h1>卫生食物管理器</h1>
+        <p>摄像头检查器 · 拍摄并上传意见</p>
+      </div>
+    </div>
+    <a class="back" href="index.html">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      返回管理员登录
+    </a>
+  </header>
+
+  <section class="card submit-card" id="form-card">
+    <h1>摄像头检查器</h1>
+    <p class="lead">使用电脑摄像头作为检查器，实时拍摄食品画面并提交意见。提交后会显示模拟识别结果。可在同一浏览器的管理员终端查看记录。</p>
+
+    <div class="cam-wrap" id="cam-wrap">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="cam-placeholder" id="cam-placeholder">
+        <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>
+        </svg>
+        <strong id="cam-tip">点击下方按钮启动摄像头</strong>
+      </div>
+      <div class="cam-status off" id="cam-status"><span class="dot"></span><span id="cam-status-text">未连接</span></div>
+    </div>
+
+    <div class="row" style="justify-content:center;margin-top:14px;flex-wrap:wrap">
+      <button type="button" class="btn btn--primary btn--sm" id="start-cam">启动摄像头</button>
+      <button type="button" class="btn btn--primary btn--sm" id="capture-btn" disabled>拍照</button>
+      <button type="button" class="btn btn--ghost btn--sm" id="stop-cam" disabled>关闭摄像头</button>
+      <button type="button" class="btn btn--ghost btn--sm" id="use-file">改用图片上传</button>
+    </div>
+    <input class="hidden-file" id="file-input" type="file" accept="image/*">
+
+    <div id="preview-wrap" style="display:none;margin-top:16px">
+      <div class="preview"><img id="preview-img" alt="拍摄的食品图片"></div>
+      <div class="preview-actions">
+        <button type="button" class="btn btn--ghost btn--sm" id="retake">重新拍摄</button>
+        <button type="button" class="btn btn--ghost btn--sm" id="remove-photo">移除图片</button>
+      </div>
+    </div>
+
+    <form id="opinion-form" novalidate style="margin-top:18px">
+      <div class="field">
+        <label for="note">意见描述</label>
+        <textarea class="textarea" id="note" placeholder="请描述发现的问题，例如：在餐盘里发现一片透明塑料片。"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="location">发现地点</label>
+        <select class="input" id="location">
+          <option value="二楼学生餐厅">二楼学生餐厅</option>
+          <option value="一楼取餐窗口">一楼取餐窗口</option>
+          <option value="厨房准备区">厨房准备区</option>
+          <option value="冷藏存放区">冷藏存放区</option>
+          <option value="出餐检查区">出餐检查区</option>
+          <option value="其他区域">其他区域</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>身份</label>
+        <div class="choice-row">
+          <label class="choice"><input type="radio" name="identity" value="student" checked>学生</label>
+          <label class="choice"><input type="radio" name="identity" value="teacher">老师</label>
+        </div>
+      </div>
+
+      <div class="anon-row">
+        <div class="text">
+          <strong>匿名提交</strong>
+          <span>开启后管理员仅看到身份，不显示姓名</span>
+        </div>
+        <label class="switch"><input type="checkbox" id="anonymous"><span class="track"></span></label>
+      </div>
+
+      <div class="auth-error" id="submit-error" style="margin-top:12px"></div>
+
+      <div class="form-actions">
+        <button class="btn btn--primary" type="submit" id="submit-btn">提交图片并由 AI 识别</button>
+        <span class="muted small">提交后图片会进入管理员终端，由 AI 辅助识别</span>
+      </div>
+    </form>
+  </section>
+
+  <section class="card submit-card result-box" id="result-card" style="display:none"></section>
+
+  <p class="muted small" style="margin-top:16px;text-align:center">
+    第一版使用模拟 AI 数据，识别结果仅作为辅助判断，最终由管理员人工确认。
+  </p>
+</div>
+
+<script src="assets/js/core.js"></script>
+<script>
+(function () {
+  'use strict';
+  var FM = window.FM;
+  var state = { image: '', stream: null };
+
+  var video = document.getElementById('video');
+  var placeholder = document.getElementById('cam-placeholder');
+  var camTip = document.getElementById('cam-tip');
+  var camStatus = document.getElementById('cam-status');
+  var camStatusText = document.getElementById('cam-status-text');
+  var startBtn = document.getElementById('start-cam');
+  var captureBtn = document.getElementById('capture-btn');
+  var stopBtn = document.getElementById('stop-cam');
+  var fileBtn = document.getElementById('use-file');
+  var fileInput = document.getElementById('file-input');
+  var previewWrap = document.getElementById('preview-wrap');
+  var previewImg = document.getElementById('preview-img');
+  var form = document.getElementById('opinion-form');
+  var formCard = document.getElementById('form-card');
+  var resultCard = document.getElementById('result-card');
+  var submitBtn = document.getElementById('submit-btn');
+  var errorEl = document.getElementById('submit-error');
+  var noteEl = document.getElementById('note');
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function showError(message) {
+    if (!message) { errorEl.classList.remove('show'); errorEl.textContent = ''; return; }
+    errorEl.textContent = message;
+    errorEl.classList.add('show');
+  }
+
+  function setCamStatus(on, text) {
+    if (on) { camStatus.classList.remove('off'); } else { camStatus.classList.add('off'); }
+    camStatusText.textContent = text;
+  }
+
+  function setImage(src) {
+    state.image = src || '';
+    if (state.image) {
+      previewImg.src = state.image;
+      previewWrap.style.display = 'block';
+    } else {
+      previewImg.removeAttribute('src');
+      previewWrap.style.display = 'none';
+    }
+  }
+
+  function stopStream() {
+    if (state.stream) {
+      state.stream.getTracks().forEach(function (t) { t.stop(); });
+      state.stream = null;
+    }
+    try { video.srcObject = null; } catch (e) {}
+  }
+
+  async function startCamera() {
+    showError('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showError('当前浏览器不支持摄像头调用，请改用图片上传。');
+      return;
+    }
+    try {
+      camTip.textContent = '正在请求摄像头权限…';
+      var stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      state.stream = stream;
+      video.srcObject = stream;
+      placeholder.style.display = 'none';
+      setCamStatus(true, '摄像头已连接');
+      captureBtn.disabled = false;
+      stopBtn.disabled = false;
+      startBtn.disabled = true;
+    } catch (err) {
+      camTip.textContent = '无法启动摄像头';
+      setCamStatus(false, '未连接');
+      showError('无法访问摄像头：' + (err && err.message ? err.message : '请检查浏览器权限或改用图片上传。'));
+    }
+  }
+
+  function capturePhoto() {
+    if (!state.stream) { showError('请先启动摄像头'); return; }
+    var w = video.videoWidth || 1280;
+    var h = video.videoHeight || 720;
+    var canvas = document.createElement('canvas');
+    var maxW = 1280;
+    var scale = Math.min(1, maxW / w);
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    setImage(canvas.toDataURL('image/jpeg', 0.85));
+    showError('');
+  }
+
+  startBtn.addEventListener('click', startCamera);
+  captureBtn.addEventListener('click', capturePhoto);
+  stopBtn.addEventListener('click', function () {
+    stopStream();
+    placeholder.style.display = 'flex';
+    camTip.textContent = '摄像头已关闭';
+    setCamStatus(false, '未连接');
+    captureBtn.disabled = true;
+    stopBtn.disabled = true;
+    startBtn.disabled = false;
+  });
+  fileBtn.addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', async function (e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      var dataUrl = await FM.compressFile(file);
+      setImage(dataUrl);
+      showError('');
+    } catch (err) {
+      showError(err.message || '图片读取失败');
+    }
+  });
+
+  document.getElementById('retake').addEventListener('click', function () {
+    setImage('');
+    if (!state.stream) startCamera();
+  });
+  document.getElementById('remove-photo').addEventListener('click', function () { setImage(''); });
+
+  function aiRow(label, value) {
+    return '<div class="ai-row"><span>' + esc(label) + '</span><strong>' + esc(value) + '</strong></div>';
+  }
+
+  function showResult(op) {
+    var matched = !!(op.similar && op.similar.matched);
+    var similarHtml = matched
+      ? '<div class="notice notice--warn" style="line-height:1.9">' +
+        '<strong>可能属于同类异物</strong><br>' +
+        '图片相似度：' + op.similar.similarity + '%<br>' +
+        '需要管理员人工确认' +
+        '</div>' +
+        '<p class="res-note">演示按图片文件是否相同进行匹配，最终结果以管理员查看原图为准。</p>'
+      : '<div class="notice">本机演示记录中没有相同图片。</div>';
+    var matchedInfo = matched ? op.similar.checker + ' · ' + op.similar.recordTime : '—';
+
+    resultCard.innerHTML =
+      '<div class="section-head"><h3>已提交至管理员终端</h3>' +
+      '<div class="spacer"></div><span class="chip chip--warn">待人工确认</span></div>' +
+      '<p class="res-sub">单号 ' + esc(op.id) + ' · ' + esc(op.createdAt) + ' · 提交地点：' + esc(op.location) + '</p>' +
+      '<div class="shot">' +
+      '<img src="' + op.image + '" alt="提交的食品图片">' +
+      '<div class="marker marker--danger" style="left:' + op.ai.box.x + '%;top:' + op.ai.box.y + '%;width:' + op.ai.box.w + '%;height:' + op.ai.box.h + '%">' +
+      '<span class="marker-tag">AI 标记 · ' + esc(op.ai.type) + '</span></div>' +
+      '<div class="shot-tag">' + esc(op.id) + ' · 摄像头拍摄</div>' +
+      '</div>' +
+      '<div class="section-head" style="margin-top:18px"><h3>模拟识别结果</h3></div>' +
+      '<div class="ai-rows">' +
+      aiRow('是否发现异物', op.ai.hasForeignObject ? '是 · 发现可疑异物' : '否') +
+      aiRow('异物类型', op.ai.hasForeignObject ? op.ai.type : '—') +
+      aiRow('异物位置', op.ai.positionText) +
+      aiRow('识别置信度', op.ai.confidence + '%') +
+      aiRow('图片清晰度', op.ai.clarity) +
+      aiRow('与历史图片相似度', matched ? op.similar.similarity + '%' : '未匹配') +
+      aiRow('最相似历史记录', matchedInfo) +
+      '</div>' +
+      '<div class="ai-suggest"><span>AI 处理建议</span>' + esc(op.ai.suggestion) + '</div>' +
+      '<div style="margin-top:14px">' + similarHtml + '</div>' +
+      '<div class="form-actions">' +
+      '<button type="button" class="btn btn--primary" id="again">再拍一张</button>' +
+      '<a class="btn btn--ghost" href="index.html">返回登录</a>' +
+      '</div>';
+
+    formCard.style.display = 'none';
+    resultCard.style.display = 'block';
+    window.scrollTo(0, 0);
+  }
+
+  function resetForm() {
+    form.reset();
+    setImage('');
+    showError('');
+    submitBtn.disabled = false;
+    submitBtn.textContent = '提交图片并由 AI 识别';
+    resultCard.style.display = 'none';
+    resultCard.innerHTML = '';
+    formCard.style.display = 'block';
+    window.scrollTo(0, 0);
+  }
+
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('#again')) resetForm();
+  });
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var note = noteEl.value.trim();
+    var location = document.getElementById('location').value;
+    var identityEl = form.querySelector('input[name="identity"]:checked');
+    var identity = identityEl ? identityEl.value : 'student';
+    var anonymous = document.getElementById('anonymous').checked;
+
+    if (!state.image) { showError('请先拍照或上传食品图片'); return; }
+    if (!note) { showError('请填写意见描述'); return; }
+
+    showError('');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'AI 识别中…';
+
+    try {
+      var opinion = await FM.AI.submitOpinion({
+        image: state.image,
+        note: note,
+        location: location,
+        identity: identity,
+        anonymous: anonymous
+      });
+      showResult(opinion);
+      submitBtn.disabled = false;
+      submitBtn.textContent = '提交图片并由 AI 识别';
+    } catch (err) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '提交图片并由 AI 识别';
+      showError(err && err.message ? err.message : '提交失败，请重试');
+    }
+  });
+
+  window.addEventListener('beforeunload', stopStream);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>管理员登录 · 卫生食物管理器</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-theme="light">
+<div class="auth-wrap">
+  <aside class="auth-aside">
+    <div class="auth-brand">
+      <div class="mark">
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 12h16a8 8 0 0 1-16 0z"/>
+          <circle cx="12" cy="7" r="2.2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>卫生食物管理器</h1>
+        <p>FOOD HYGIENE MANAGER</p>
+      </div>
+    </div>
+
+    <div class="auth-hero">
+      <h2>食品卫生，<br>从每一次检查开始。</h2>
+      <p>面向学校食堂与餐饮门店的卫生检查系统。检查器定时拍摄食品情况，意见箱接收学生和老师上传的问题图片，AI 辅助识别异物并比对历史记录。</p>
+      <ul class="auth-points">
+        <li><span class="dot">1</span>3 台检查器定时拍摄，状态与异常位置一目了然</li>
+        <li><span class="dot">2</span>意见箱支持手机拍照上传，提交后可在同一浏览器的管理员终端查看</li>
+        <li><span class="dot">3</span>用模拟分析结果演示如何记录并复核异常</li>
+      </ul>
+    </div>
+
+    <div class="auth-foot">第一版演示环境 · 静态图片与模拟 AI 数据</div>
+  </aside>
+
+  <main class="auth-main">
+    <div class="auth-card">
+      <h2>管理员登录</h2>
+      <p class="auth-sub">登录后进入卫生食物管理器管理终端</p>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="account">登录账号</label>
+          <input class="input" id="account" name="account" type="text" placeholder="请输入管理员账号" autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="password">登录密码</label>
+          <input class="input" id="password" name="password" type="password" placeholder="请输入登录密码" autocomplete="current-password">
+        </div>
+        <div class="auth-error" id="login-error">账号或密码不正确，请重新输入。</div>
+        <button class="btn btn--primary btn--block" type="submit">登录管理终端</button>
+      </form>
+
+      <div class="auth-student">
+        <span>还没有账号？</span>
+        <a href="#" id="show-register">创建账户 →</a>
+      </div>
+
+      <div class="auth-student">
+        <span>学生 / 老师？</span>
+        <a href="submit.html">直接提交食品卫生意见 →</a>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 创建账户弹层 -->
+<div id="register-modal" style="display:none">
+  <div class="modal-mask" data-close-register></div>
+  <div class="modal">
+    <div class="modal-head">
+      <div><h3>创建账户</h3><p>创建后即可登录管理终端</p></div>
+      <button type="button" class="modal-close" data-close-register aria-label="关闭">×</button>
+    </div>
+    <form id="register-form" novalidate>
+      <div class="field">
+        <label for="reg-name">姓名</label>
+        <input class="input" id="reg-name" name="name" type="text" placeholder="请输入姓名（选填）">
+      </div>
+      <div class="field">
+        <label for="reg-account">登录账号</label>
+        <input class="input" id="reg-account" name="account" type="text" placeholder="请输入账号" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="reg-password">登录密码</label>
+        <input class="input" id="reg-password" name="password" type="password" placeholder="至少 6 位" autocomplete="new-password">
+      </div>
+      <div class="auth-error" id="register-error"></div>
+      <button class="btn btn--primary btn--block" type="submit">创建并登录</button>
+      <p class="res-note" style="margin-top:10px">此演示将账号和意见保存在本机浏览器中，请使用专门的演示密码。</p>
+    </form>
+  </div>
+</div>
+
+<script src="assets/js/core.js"></script>
+<script>
+  (function () {
+    var FM = window.FM;
+    var loginError = document.getElementById('login-error');
+    var regError = document.getElementById('register-error');
+    var regModal = document.getElementById('register-modal');
+
+    document.getElementById('login-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var account = document.getElementById('account').value.trim();
+      var password = document.getElementById('password').value.trim();
+      var user;
+      try {
+        user = await FM.authenticate(account, password);
+      } catch (err) {
+        loginError.textContent = '登录演示需要 HTTPS 和浏览器本地存储。';
+        loginError.classList.add('show');
+        return;
+      }
+      loginError.textContent = '账号或密码不正确，请重新输入。';
+
+      if (user) {
+        FM.session.set({
+          name: user.name,
+          account: user.account,
+          role: user.role || '管理员',
+          loginAt: FM.nowText()
+        });
+        loginError.classList.remove('show');
+        location.href = 'app.html';
+      } else {
+        loginError.classList.add('show');
+      }
+    });
+
+    function openRegister() {
+      regModal.style.display = 'block';
+      regError.classList.remove('show');
+      regError.textContent = '';
+    }
+    function closeRegister() {
+      regModal.style.display = 'none';
+      document.getElementById('register-form').reset();
+    }
+
+    document.getElementById('show-register').addEventListener('click', function (e) {
+      e.preventDefault();
+      openRegister();
+    });
+    regModal.addEventListener('click', function (e) {
+      if (e.target.closest('[data-close-register]')) closeRegister();
+    });
+
+    document.getElementById('register-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var name = document.getElementById('reg-name').value.trim();
+      var account = document.getElementById('reg-account').value.trim();
+      var password = document.getElementById('reg-password').value.trim();
+      try {
+        var user = await FM.addUser({ name: name, account: account, password: password });
+        FM.session.set({
+          name: user.name,
+          account: user.account,
+          role: user.role || '管理员',
+          loginAt: FM.nowText()
+        });
+        closeRegister();
+        location.href = 'app.html';
+      } catch (err) {
+        regError.textContent = err.message;
+        regError.classList.add('show');
+      }
+    });
+  })();
+</script>
+</body>
+</html>
